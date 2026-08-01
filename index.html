@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="description" content="מעקב פשוט אחרי הרגלים טובים, הרגלים פחות טובים ומצב רוח." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <title>המעקב שלי</title>
+  <style>
+    :root{
+      --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280;
+      --good:#15803d; --goodSoft:#dcfce7; --bad:#b91c1c; --badSoft:#fee2e2;
+      --mood:#7c3aed; --moodSoft:#ede9fe; --accent:#111827; --line:#e5e7eb;
+      --shadow:0 8px 30px rgba(17,24,39,.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+      min-height:100vh;
+    }
+    button,input,select{font:inherit}
+    button{touch-action:manipulation}
+    .app{max-width:760px;margin:auto;padding:18px 14px 110px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+    .title{font-size:1.55rem;font-weight:850}
+    .date-nav{display:flex;align-items:center;gap:8px}
+    .icon-btn,.small-btn{
+      border:0;background:var(--card);border-radius:14px;padding:10px 12px;
+      box-shadow:var(--shadow);cursor:pointer;color:var(--text)
+    }
+    .date-label{font-weight:750;min-width:126px;text-align:center}
+    .section-head{display:flex;align-items:center;justify-content:space-between;margin:20px 4px 10px}
+    .section-head h2{font-size:1.05rem;margin:0}
+    .section-note{font-size:.82rem;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .habit{
+      background:var(--card);border:2px solid transparent;border-radius:20px;padding:14px;
+      box-shadow:var(--shadow);min-height:132px;display:flex;flex-direction:column;justify-content:space-between;
+      position:relative;overflow:hidden;
+    }
+    .habit.good{border-color:#bbf7d0}.habit.bad{border-color:#fecaca}.habit.mood{border-color:#ddd6fe}
+    .habit-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .habit-name{font-weight:800;font-size:1rem;line-height:1.25}
+    .emoji{font-size:1.8rem}
+    .value{font-size:1.5rem;font-weight:900;margin-top:8px}
+    .sub{font-size:.78rem;color:var(--muted);min-height:18px}
+    .actions{display:flex;gap:8px;margin-top:10px}
+    .main-action{
+      flex:1;border:0;border-radius:14px;padding:11px;font-weight:850;cursor:pointer;
+      background:var(--accent);color:#fff
+    }
+    .habit.good .main-action{background:var(--good)}
+    .habit.bad .main-action{background:var(--bad)}
+    .habit.mood .main-action{background:var(--mood)}
+    .minus{width:44px;border:0;border-radius:14px;background:#e5e7eb;font-weight:900;cursor:pointer}
+    .done{background:var(--good)!important}.not-done{background:#d1d5db!important;color:#374151!important}
+    .goal{height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:9px}
+    .goal > i{display:block;height:100%;background:currentColor;width:0}
+    .goal-good{color:var(--good)}.goal-bad{color:var(--bad)}
+    .sleep-buttons,.mood-buttons{display:flex;gap:6px;margin-top:10px}
+    .sleep-buttons button,.mood-buttons button{
+      flex:1;border:0;border-radius:12px;padding:9px 4px;background:#e5e7eb;cursor:pointer;font-weight:750
+    }
+    .sleep-buttons button.active,.mood-buttons button.active{background:var(--mood);color:white}
+    .wide{grid-column:1/-1;min-height:auto}
+    .add-card{
+      border:2px dashed #9ca3af;background:transparent;box-shadow:none;align-items:center;
+      justify-content:center;cursor:pointer;color:#4b5563;font-weight:800;min-height:100px
+    }
+    .bottom-nav{
+      position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.94);
+      backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:9px 12px calc(9px + env(safe-area-inset-bottom));
+      display:flex;justify-content:center;z-index:20
+    }
+    .bottom-inner{width:min(760px,100%);display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .nav-btn{border:0;background:transparent;border-radius:14px;padding:10px 5px;color:var(--muted);font-weight:800;cursor:pointer}
+    .nav-btn.active{background:#111827;color:white}
+    .page{display:none}.page.active{display:block}
+    .panel{background:var(--card);border-radius:20px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+    .stats-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    select,input{
+      width:100%;border:1px solid var(--line);border-radius:12px;padding:11px;background:white;color:var(--text)
+    }
+    .stat-row{margin:14px 0}
+    .stat-line{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
+    .bar{height:12px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:6px}
+    .bar i{height:100%;display:block;background:#111827;border-radius:999px}
+    .summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .summary-box{background:#f9fafb;border:1px solid var(--line);border-radius:16px;padding:13px}
+    .summary-box b{display:block;font-size:1.25rem}
+    .settings-list{display:flex;flex-direction:column;gap:8px}
+    .setting-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px}
+    .setting-item .grow{flex:1}
+    .danger{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
+    .primary{background:#111827;color:#fff;border:0}
+    .btn{border-radius:12px;padding:11px 13px;cursor:pointer;font-weight:800}
+    .btn-row{display:flex;flex-wrap:wrap;gap:8px}
+    dialog{border:0;border-radius:22px;padding:0;width:min(92vw,520px);box-shadow:0 30px 80px rgba(0,0,0,.25)}
+    dialog::backdrop{background:rgba(17,24,39,.55)}
+    .modal{padding:18px}
+    .modal h3{margin:0 0 14px}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .field{margin-bottom:10px}.field label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:5px}
+    .toast{
+      position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);
+      background:#111827;color:#fff;padding:11px 16px;border-radius:14px;opacity:0;pointer-events:none;
+      transition:.2s;z-index:40;white-space:nowrap
+    }
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .empty{text-align:center;color:var(--muted);padding:22px}
+    @media(max-width:430px){
+      .app{padding-inline:10px}.grid{gap:8px}.habit{padding:12px;min-height:126px}
+      .title{font-size:1.3rem}.date-label{min-width:112px;font-size:.9rem}
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="todayPage" class="page active">
+      <div class="topbar">
+        <div>
+          <div class="title">המעקב שלי</div>
+          <div class="section-note">לחיצה אחת — וזה נשמר</div>
+        </div>
+        <div class="date-nav">
+          <button class="icon-btn" id="nextDay" aria-label="היום הבא">‹</button>
+          <div class="date-label" id="dateLabel"></div>
+          <button class="icon-btn" id="prevDay" aria-label="היום הקודם">›</button>
+        </div>
+      </div>
+
+      <div class="section-head"><h2>טובים</h2><span class="section-note">דברים שכדאי לחזק</span></div>
+      <div class="grid" id="goodGrid"></div>
+
+      <div class="section-head"><h2>פחות טובים</h2><span class="section-note">בלי שיפוט — רק מודעות</span></div>
+      <div class="grid" id="badGrid"></div>
+
+      <div class="section-head"><h2>מצב רגשי</h2><span class="section-note">תמונה יומית קצרה</span></div>
+      <div class="grid" id="moodGrid"></div>
+    </section>
+
+    <section id="statsPage" class="page">
+      <div class="topbar"><div><div class="title">סטטיסטיקה</div><div class="section-note">סיכום פשוט וברור</div></div></div>
+      <div class="panel stats-controls">
+        <div>
+          <label class="section-note">תקופה</label>
+          <select id="periodSelect">
+            <option value="7">7 ימים</option>
+            <option value="30">30 ימים</option>
+            <option value="90">90 ימים</option>
+          </select>
+        </div>
+        <div>
+          <label class="section-note">הרגל</label>
+          <select id="habitSelect"><option value="all">כל ההרגלים</option></select>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="summary-grid" id="summaryGrid"></div>
+      </div>
+      <div class="panel" id="statsContent"></div>
+    </section>
+
+    <section id="settingsPage" class="page">
+      <div class="topbar"><div><div class="title">עריכה וגיבוי</div><div class="section-note">התאם את האפליקציה אליך</div></div></div>
+      <div class="panel">
+        <div class="btn-row">
+          <button class="btn primary" id="addHabitBtn">＋ הוסף הרגל</button>
+          <button class="btn" id="exportBtn">ייצוא גיבוי</button>
+          <button class="btn" id="importBtn">ייבוא גיבוי</button>
+          <input type="file" id="importFile" accept="application/json" hidden />
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">הרגלים</h3>
+        <div class="settings-list" id="settingsList"></div>
+      </div>
+      <div class="panel">
+        <button class="btn danger" id="resetBtn">מחיקת כל הנתונים</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <div class="bottom-inner">
+      <button class="nav-btn active" data-page="todayPage">היום</button>
+      <button class="nav-btn" data-page="statsPage">סטטיסטיקה</button>
+      <button class="nav-btn" data-page="settingsPage">עריכה</button>
+    </div>
+  </nav>
+
+  <dialog id="habitDialog">
+    <form method="dialog" class="modal" id="habitForm">
+      <h3 id="dialogTitle">הוסף הרגל</h3>
+      <input type="hidden" id="editId" />
+      <div class="form-grid">
+        <div class="field"><label>שם</label><input id="habitName" required maxlength="30" /></div>
+        <div class="field"><label>אימוג׳י</label><input id="habitEmoji" maxlength="4" placeholder="⭐" /></div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>קטגוריה</label>
+          <select id="habitCategory">
+            <option value="good">טוב</option>
+            <option value="bad">פחות טוב</option>
+            <option value="mood">רגשי</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>סוג מעקב</label>
+          <select id="habitType">
+            <option value="counter">מונה</option>
+            <option value="boolean">בוצע / לא בוצע</option>
+            <option value="sleep">מעל / מתחת ל־6 שעות</option>
+            <option value="mood">מצב רוח 1–5</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>כמות בכל לחיצה</label><input id="habitStep" type="number" min="0.01" step="0.01" value="1" /></div>
+        <div class="field"><label>יחידה</label><input id="habitUnit" maxlength="15" placeholder="פעמים / מ״ל" /></div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>יעד יומי</label><input id="habitGoal" type="number" min="0" step="0.01" placeholder="לא חובה" /></div>
+        <div class="field"><label>כיוון היעד</label>
+          <select id="goalDirection"><option value="min">לפחות</option><option value="max">לכל היותר</option></select>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn primary" value="save" id="saveHabitBtn">שמור</button>
+        <button class="btn" value="cancel">ביטול</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = "max_habit_tracker_v1";
+  const DEFAULT_HABITS = [
+    {id:"water",name:"מים",emoji:"💧",category:"good",type:"counter",step:250,unit:"מ״ל",goal:2000,goalDirection:"min"},
+    {id:"soda",name:"סודה",emoji:"🫧",category:"good",type:"counter",step:250,unit:"מ״ל",goal:null,goalDirection:"min"},
+    {id:"fitness",name:"כושר",emoji:"🏋️",category:"good",type:"boolean",step:1,unit:"",goal:1,goalDirection:"min"},
+    {id:"sleep",name:"שינה",emoji:"😴",category:"good",type:"sleep",step:1,unit:"",goal:null,goalDirection:"min"},
+    {id:"breakfast",name:"ארוחת בוקר",emoji:"🍳",category:"good",type:"boolean",step:1,unit:"",goal:1,goalDirection:"min"},
+    {id:"lunch",name:"ארוחת צהריים",emoji:"🍽️",category:"good",type:"boolean",step:1,unit:"",goal:1,goalDirection:"min"},
+    {id:"dinner",name:"ארוחת ערב",emoji:"🥗",category:"good",type:"boolean",step:1,unit:"",goal:1,goalDirection:"min"},
+    {id:"reading",name:"קריאה",emoji:"📖",category:"good",type:"boolean",step:1,unit:"",goal:1,goalDirection:"min"},
+    {id:"studies",name:"לימודים",emoji:"🎓",category:"good",type:"boolean",step:1,unit:"",goal:1,goalDirection:"min"},
+    {id:"teeth",name:"צחצוח שיניים",emoji:"🪥",category:"good",type:"counter",step:1,unit:"פעמים",goal:2,goalDirection:"min"},
+
+    {id:"joint",name:"ג׳וינט",emoji:"🌿",category:"bad",type:"counter",step:1,unit:"",goal:null,goalDirection:"max"},
+    {id:"cigarette",name:"סיגריה",emoji:"🚬",category:"bad",type:"counter",step:1,unit:"",goal:null,goalDirection:"max"},
+    {id:"coffee",name:"קפה",emoji:"☕",category:"bad",type:"counter",step:1,unit:"",goal:3,goalDirection:"max"},
+    {id:"masturbation",name:"שפשוף",emoji:"😉",category:"bad",type:"counter",step:1,unit:"",goal:null,goalDirection:"max"},
+    {id:"munch",name:"מאנצ׳",emoji:"🍿",category:"bad",type:"counter",step:1,unit:"",goal:null,goalDirection:"max"},
+    {id:"alcohol",name:"אלכוהול",emoji:"🍺",category:"bad",type:"counter",step:1,unit:"משקאות",goal:null,goalDirection:"max"},
+    {id:"sweetdrink",name:"משקה ממותק",emoji:"🥤",category:"bad",type:"counter",step:1,unit:"",goal:null,goalDirection:"max"},
+    {id:"junk",name:"ג׳אנק",emoji:"🍔",category:"bad",type:"counter",step:1,unit:"ארוחות",goal:null,goalDirection:"max"},
+    {id:"takeaway",name:"הזמנת אוכל בחוץ",emoji:"🛵",category:"bad",type:"counter",step:1,unit:"הזמנות",goal:null,goalDirection:"max"},
+
+    {id:"mood",name:"מצב רוח",emoji:"🙂",category:"mood",type:"mood",step:1,unit:"",goal:null,goalDirection:"min"},
+    {id:"rage",name:"התפרצות זעם",emoji:"😡",category:"mood",type:"counter",step:1,unit:"",goal:null,goalDirection:"max"}
+  ];
+
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  let state = loadState();
+  let selectedDate = localDateKey(new Date());
+
+  function loadState(){
+    try{
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if(parsed && parsed.habits && parsed.entries) return parsed;
+    }catch(e){}
+    return {habits:DEFAULT_HABITS, entries:{}};
+  }
+  function saveState(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+  function localDateKey(d){
+    const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,"0"), day=String(d.getDate()).padStart(2,"0");
+    return `${y}-${m}-${day}`;
+  }
+  function dateFromKey(k){ const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d); }
+  function formatDate(k){
+    const d=dateFromKey(k), today=localDateKey(new Date());
+    const yesterday=new Date(); yesterday.setDate(yesterday.getDate()-1);
+    if(k===today) return "היום";
+    if(k===localDateKey(yesterday)) return "אתמול";
+    return new Intl.DateTimeFormat("he-IL",{weekday:"short",day:"numeric",month:"numeric"}).format(d);
+  }
+  function dayEntries(k=selectedDate){
+    if(!state.entries[k]) state.entries[k]={};
+    return state.entries[k];
+  }
+  function getValue(id,k=selectedDate){ return state.entries[k]?.[id] ?? null; }
+  function setValue(id,val,k=selectedDate){
+    if(!state.entries[k]) state.entries[k]={};
+    if(val===null || val===0 || val===false || val===""){
+      delete state.entries[k][id];
+      if(Object.keys(state.entries[k]).length===0) delete state.entries[k];
+    } else state.entries[k][id]=val;
+    saveState(); renderAll(); vibrate();
+  }
+  function vibrate(){ if(navigator.vibrate) navigator.vibrate(20); }
+  function showToast(msg){
+    const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+    clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>t.classList.remove("show"),1600);
+  }
+  function fmtNumber(n){
+    if(n===null || n===undefined) return "0";
+    return Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(2).replace(/\.?0+$/,"");
+  }
+  function displayValue(h,v){
+    if(h.type==="boolean") return v ? "בוצע" : "לא בוצע";
+    if(h.type==="sleep") return v==="over" ? "מעל 6 שעות" : v==="under" ? "מתחת ל־6 שעות" : "לא סומן";
+    if(h.type==="mood") return v ? `${v}/5` : "לא סומן";
+    if(h.id==="water" || h.id==="soda"){
+      const liters=(Number(v||0)/1000);
+      return liters>=1 ? `${fmtNumber(liters)} ל׳` : `${fmtNumber(v||0)} מ״ל`;
+    }
+    return `${fmtNumber(v||0)}${h.unit ? " "+h.unit : ""}`;
+  }
+  function goalPercent(h,v){
+    if(!h.goal) return null;
+    const num = h.type==="boolean" ? (v?1:0) : Number(v||0);
+    return Math.max(0,Math.min(100,(num/Number(h.goal))*100));
+  }
+
+  function renderHabit(h){
+    const v=getValue(h.id);
+    const card=document.createElement("article");
+    card.className=`habit ${h.category}`;
+    const head=document.createElement("div");
+    head.className="habit-top";
+    head.innerHTML=`<div><div class="habit-name">${escapeHtml(h.name)}</div><div class="sub">${h.goal ? `יעד: ${h.goalDirection==="max"?"עד ":""}${fmtNumber(h.goal)} ${escapeHtml(h.unit||"")}` : ""}</div></div><div class="emoji">${escapeHtml(h.emoji||"⭐")}</div>`;
+    card.appendChild(head);
+
+    if(h.type==="sleep"){
+      card.innerHTML += `<div class="value">${displayValue(h,v)}</div>
+        <div class="sleep-buttons">
+          <button data-sleep="under" class="${v==="under"?"active":""}">מתחת ל־6</button>
+          <button data-sleep="over" class="${v==="over"?"active":""}">מעל 6</button>
+        </div>`;
+      card.querySelectorAll("[data-sleep]").forEach(b=>b.onclick=()=>setValue(h.id,b.dataset.sleep));
+    } else if(h.type==="mood"){
+      card.innerHTML += `<div class="value">${displayValue(h,v)}</div>
+        <div class="mood-buttons">${[1,2,3,4,5].map(n=>`<button data-mood="${n}" class="${Number(v)===n?"active":""}">${["😞","😕","😐","🙂","😁"][n-1]}</button>`).join("")}</div>`;
+      card.querySelectorAll("[data-mood]").forEach(b=>b.onclick=()=>setValue(h.id,Number(b.dataset.mood)));
+    } else if(h.type==="boolean"){
+      card.innerHTML += `<div class="value">${displayValue(h,v)}</div><div class="actions"><button class="main-action ${v?"done":"not-done"}">${v?"✓ בוצע":"סמן כבוצע"}</button></div>`;
+      card.querySelector(".main-action").onclick=()=>setValue(h.id,!v);
+    } else {
+      card.innerHTML += `<div class="value">${displayValue(h,v)}</div>
+        <div class="actions">
+          <button class="minus" aria-label="הפחת">−</button>
+          <button class="main-action">＋ ${h.step!==1?fmtNumber(h.step)+" "+escapeHtml(h.unit||""):"הוסף"}</button>
+        </div>`;
+      const minus=card.querySelector(".minus"), plus=card.querySelector(".main-action");
+      minus.onclick=()=>setValue(h.id,Math.max(0,Number(v||0)-Number(h.step||1)));
+      plus.onclick=()=>setValue(h.id,Number(v||0)+Number(h.step||1));
+    }
+
+    const p=goalPercent(h,v);
+    if(p!==null){
+      const wrap=document.createElement("div");
+      wrap.className=`goal ${h.category==="bad"?"goal-bad":"goal-good"}`;
+      wrap.innerHTML=`<i style="width:${p}%"></i>`;
+      card.appendChild(wrap);
+    }
+    return card;
+  }
+
+  function renderToday(){
+    $("#dateLabel").textContent=formatDate(selectedDate);
+    const groups={good:$("#goodGrid"),bad:$("#badGrid"),mood:$("#moodGrid")};
+    Object.values(groups).forEach(g=>g.innerHTML="");
+    state.habits.forEach(h=>groups[h.category]?.appendChild(renderHabit(h)));
+    const add=document.createElement("button");
+    add.className="habit add-card wide";
+    add.textContent="＋ אחר / הוסף הרגל";
+    add.onclick=()=>openHabitDialog();
+    $("#moodGrid").appendChild(add);
+  }
+
+  function getDates(days){
+    const arr=[], d=new Date();
+    for(let i=days-1;i>=0;i--){ const x=new Date(d); x.setDate(x.getDate()-i); arr.push(localDateKey(x)); }
+    return arr;
+  }
+  function aggregateHabit(h,dates){
+    const values=dates.map(k=>getValue(h.id,k)).filter(v=>v!==null);
+    if(h.type==="boolean") return values.filter(Boolean).length;
+    if(h.type==="sleep") return values.filter(v=>v==="over").length;
+    if(h.type==="mood"){
+      if(!values.length) return 0;
+      return values.reduce((a,b)=>a+Number(b),0)/values.length;
+    }
+    return values.reduce((a,b)=>a+Number(b||0),0);
+  }
+  function renderStats(){
+    const days=Number($("#periodSelect").value||7), selected=$("#habitSelect").value;
+    const dates=getDates(days);
+    const habits=selected==="all" ? state.habits : state.habits.filter(h=>h.id===selected);
+    const good=state.habits.filter(h=>h.category==="good").reduce((s,h)=>s+aggregateHabit(h,dates),0);
+    const bad=state.habits.filter(h=>h.category==="bad").reduce((s,h)=>s+aggregateHabit(h,dates),0);
+    const water=aggregateHabit(state.habits.find(h=>h.id==="water")||{id:"none",type:"counter"},dates);
+    const mood=aggregateHabit(state.habits.find(h=>h.id==="mood")||{id:"none",type:"mood"},dates);
+    $("#summaryGrid").innerHTML=`
+      <div class="summary-box"><span class="section-note">מים בתקופה</span><b>${fmtNumber(water/1000)} ל׳</b></div>
+      <div class="summary-box"><span class="section-note">ממוצע מצב רוח</span><b>${mood?fmtNumber(mood):"—"}</b></div>
+      <div class="summary-box"><span class="section-note">פעולות טובות</span><b>${fmtNumber(good)}</b></div>
+      <div class="summary-box"><span class="section-note">צריכות פחות טובות</span><b>${fmtNumber(bad)}</b></div>`;
+    const max=Math.max(1,...habits.map(h=>aggregateHabit(h,dates)));
+    const content=$("#statsContent");
+    if(!habits.length){content.innerHTML='<div class="empty">אין נתונים להצגה</div>';return;}
+    content.innerHTML=habits.map(h=>{
+      const val=aggregateHabit(h,dates);
+      const width=Math.min(100,(val/max)*100);
+      const suffix=h.type==="mood"?" ממוצע":h.type==="sleep"?` ימים מעל 6 שעות`:h.type==="boolean"?` ימים`:(h.unit?` ${escapeHtml(h.unit)}`:"");
+      return `<div class="stat-row">
+        <div class="stat-line"><span>${escapeHtml(h.emoji||"")} ${escapeHtml(h.name)}</span><b>${fmtNumber(val)}${suffix}</b></div>
+        <div class="bar"><i style="width:${width}%"></i></div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderHabitSelect(){
+    const sel=$("#habitSelect"), cur=sel.value;
+    sel.innerHTML='<option value="all">כל ההרגלים</option>'+state.habits.map(h=>`<option value="${h.id}">${escapeHtml(h.name)}</option>`).join("");
+    if([...sel.options].some(o=>o.value===cur)) sel.value=cur;
+  }
+
+  function renderSettings(){
+    const list=$("#settingsList");
+    list.innerHTML=state.habits.map(h=>`
+      <div class="setting-item">
+        <span style="font-size:1.4rem">${escapeHtml(h.emoji||"⭐")}</span>
+        <div class="grow"><b>${escapeHtml(h.name)}</b><div class="section-note">${h.category==="good"?"טוב":h.category==="bad"?"פחות טוב":"רגשי"} · ${typeLabel(h.type)}</div></div>
+        <button class="small-btn" data-edit="${h.id}">ערוך</button>
+        <button class="small-btn danger" data-delete="${h.id}">מחק</button>
+      </div>`).join("");
+    list.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openHabitDialog(b.dataset.edit));
+    list.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteHabit(b.dataset.delete));
+  }
+
+  function renderAll(){ renderToday(); renderHabitSelect(); renderSettings(); renderStats(); }
+  function typeLabel(t){return ({counter:"מונה",boolean:"בוצע/לא בוצע",sleep:"שינה",mood:"מצב רוח"})[t]||t}
+  function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
+
+  function openHabitDialog(id=null){
+    const h=id?state.habits.find(x=>x.id===id):null;
+    $("#dialogTitle").textContent=h?"עריכת הרגל":"הוסף הרגל";
+    $("#editId").value=h?.id||"";
+    $("#habitName").value=h?.name||"";
+    $("#habitEmoji").value=h?.emoji||"⭐";
+    $("#habitCategory").value=h?.category||"good";
+    $("#habitType").value=h?.type||"counter";
+    $("#habitStep").value=h?.step||1;
+    $("#habitUnit").value=h?.unit||"";
+    $("#habitGoal").value=h?.goal??"";
+    $("#goalDirection").value=h?.goalDirection||"min";
+    $("#habitDialog").showModal();
+  }
+  function saveHabit(){
+    const id=$("#editId").value || "h_"+Date.now();
+    const habit={
+      id, name:$("#habitName").value.trim(), emoji:$("#habitEmoji").value.trim()||"⭐",
+      category:$("#habitCategory").value, type:$("#habitType").value,
+      step:Number($("#habitStep").value||1), unit:$("#habitUnit").value.trim(),
+      goal:$("#habitGoal").value===""?null:Number($("#habitGoal").value),
+      goalDirection:$("#goalDirection").value
+    };
+    if(!habit.name){showToast("צריך שם להרגל");return false;}
+    const idx=state.habits.findIndex(h=>h.id===id);
+    if(idx>=0) state.habits[idx]=habit; else state.habits.push(habit);
+    saveState();renderAll();showToast("נשמר");
+    return true;
+  }
+  function deleteHabit(id){
+    const h=state.habits.find(x=>x.id===id);
+    if(!confirm(`למחוק את "${h?.name}"? הנתונים ההיסטוריים שלו יישארו בגיבוי אך לא יוצגו.`)) return;
+    state.habits=state.habits.filter(x=>x.id!==id);saveState();renderAll();
+  }
+
+  $("#habitForm").addEventListener("submit",e=>{
+    if(e.submitter?.value==="save" && !saveHabit()){e.preventDefault();}
+  });
+  $("#addHabitBtn").onclick=()=>openHabitDialog();
+  $("#prevDay").onclick=()=>{const d=dateFromKey(selectedDate);d.setDate(d.getDate()-1);selectedDate=localDateKey(d);renderToday();}
+  $("#nextDay").onclick=()=>{const d=dateFromKey(selectedDate);d.setDate(d.getDate()+1);const k=localDateKey(d);if(k<=localDateKey(new Date())){selectedDate=k;renderToday();}}
+  $("#periodSelect").onchange=renderStats;
+  $("#habitSelect").onchange=renderStats;
+
+  $$(".nav-btn").forEach(b=>b.onclick=()=>{
+    $$(".nav-btn").forEach(x=>x.classList.toggle("active",x===b));
+    $$(".page").forEach(p=>p.classList.toggle("active",p.id===b.dataset.page));
+    if(b.dataset.page==="statsPage") renderStats();
+  });
+
+  $("#exportBtn").onclick=()=>{
+    const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`habit-tracker-backup-${localDateKey(new Date())}.json`;a.click();URL.revokeObjectURL(a.href);
+  };
+  $("#importBtn").onclick=()=>$("#importFile").click();
+  $("#importFile").onchange=async e=>{
+    try{
+      const data=JSON.parse(await e.target.files[0].text());
+      if(!data.habits||!data.entries) throw new Error();
+      if(confirm("הייבוא יחליף את הנתונים הקיימים. להמשיך?")){state={habits:data.habits,entries:data.entries};saveState();renderAll();showToast("הגיבוי יובא");}
+    }catch(err){alert("קובץ הגיבוי אינו תקין");}
+    e.target.value="";
+  };
+  $("#resetBtn").onclick=()=>{
+    if(confirm("למחוק את כל הנתונים ולהחזיר את ברירת המחדל?")){
+      state={habits:structuredClone(DEFAULT_HABITS),entries:{}};saveState();renderAll();showToast("הנתונים אופסו");
+    }
+  };
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>
