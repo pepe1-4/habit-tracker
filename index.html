@@ -127,7 +127,7 @@
         </div>
         <div class="date-nav">
           <button class="icon-btn" id="nextDay" aria-label="היום הבא">‹</button>
-          <div class="date-label" id="dateLabel"></div>
+          <div><div class="date-label" id="dateLabel"></div><div class="section-note" id="liveClock" style="text-align:center;margin-top:3px"></div></div>
           <button class="icon-btn" id="prevDay" aria-label="היום הקודם">›</button>
         </div>
       </div>
@@ -151,6 +151,8 @@
             <option value="7">7 ימים</option>
             <option value="30">30 ימים</option>
             <option value="90">90 ימים</option>
+            <option value="365">שנה</option>
+            <option value="all">כל התקופה</option>
           </select>
         </div>
         <div>
@@ -161,7 +163,7 @@
       <div class="panel">
         <div class="summary-grid" id="summaryGrid"></div>
       </div>
-      <div class="panel" id="statsContent"></div>
+      <div class="panel" id="statsContent"></div><div class="panel" id="hourlyPanel"><h3 style="margin-top:0">מגמה לפי שעה</h3><div class="section-note" style="margin-bottom:12px">מבוסס על שעת הלחיצה. הנתונים הישנים ללא שעה לא נכללים כאן.</div><div id="hourlyContent"></div></div>
     </section>
 
     <section id="settingsPage" class="page">
@@ -275,9 +277,9 @@
   function loadState(){
     try{
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if(parsed && parsed.habits && parsed.entries) return parsed;
+      if(parsed && parsed.habits && parsed.entries){ if(!Array.isArray(parsed.events)) parsed.events=[]; return parsed; }
     }catch(e){}
-    return {habits:DEFAULT_HABITS, entries:{}};
+    return {habits:DEFAULT_HABITS, entries:{}, events:[]};
   }
   function saveState(){
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -300,11 +302,28 @@
   }
   function getValue(id,k=selectedDate){ return state.entries[k]?.[id] ?? null; }
   function setValue(id,val,k=selectedDate){
+    const prev = getValue(id,k);
     if(!state.entries[k]) state.entries[k]={};
     if(val===null || val===0 || val===false || val===""){
       delete state.entries[k][id];
       if(Object.keys(state.entries[k]).length===0) delete state.entries[k];
     } else state.entries[k][id]=val;
+
+    // שומרים אירוע עם תאריך ושעה רק כאשר עובדים על היום הנוכחי.
+    // נתונים ישנים נשארים זמינים לסיכומי יום, אך ללא פילוח לפי שעה.
+    if(k===localDateKey(new Date())){
+      let delta = null;
+      const h = state.habits.find(x=>x.id===id);
+      if(h){
+        if(h.type==='counter') delta = Number(val||0)-Number(prev||0);
+        else if(h.type==='boolean' && val===true) delta = 1;
+        else if(h.type==='sleep' || h.type==='mood') delta = val;
+      }
+      if(delta!==null && delta!==0){
+        if(!Array.isArray(state.events)) state.events=[];
+        state.events.push({habitId:id, timestamp:new Date().toISOString(), value:delta, type:h?.type||'counter'});
+      }
+    }
     saveState(); renderAll(); vibrate();
   }
   function vibrate(){ if(navigator.vibrate) navigator.vibrate(20); }
@@ -404,8 +423,14 @@
     return values.reduce((a,b)=>a+Number(b||0),0);
   }
   function renderStats(){
-    const days=Number($("#periodSelect").value||7), selected=$("#habitSelect").value;
-    const dates=getDates(days);
+    const period=$("#periodSelect").value||"7", selected=$("#habitSelect").value;
+    let dates;
+    if(period==="all"){
+      const keys=Object.keys(state.entries).sort();
+      dates=keys.length?keys:getDates(1);
+    } else {
+      dates=getDates(Number(period));
+    }
     const habits=selected==="all" ? state.habits : state.habits.filter(h=>h.id===selected);
     const good=state.habits.filter(h=>h.category==="good").reduce((s,h)=>s+aggregateHabit(h,dates),0);
     const bad=state.habits.filter(h=>h.category==="bad").reduce((s,h)=>s+aggregateHabit(h,dates),0);
@@ -430,6 +455,29 @@
     }).join("");
   }
 
+  function renderHourly(){
+    const selected=$("#habitSelect").value;
+    const period=$("#periodSelect").value||"7";
+    const now=Date.now();
+    const cutoff=period==="all"?0:now-(Number(period)*24*60*60*1000);
+    const allowed = selected==="all" ? new Set(state.habits.map(h=>h.id)) : new Set([selected]);
+    const buckets=Array(24).fill(0);
+    (state.events||[]).forEach(ev=>{
+      const t=Date.parse(ev.timestamp);
+      if(!allowed.has(ev.habitId) || !Number.isFinite(t) || t<cutoff) return;
+      const d=new Date(ev.timestamp);
+      const amount=typeof ev.value==='number' ? Math.abs(ev.value) : 1;
+      buckets[d.getHours()] += amount;
+    });
+    const max=Math.max(1,...buckets);
+    const total=buckets.reduce((a,b)=>a+b,0);
+    const peak=buckets.indexOf(Math.max(...buckets));
+    const el=$("#hourlyContent");
+    if(!total){ el.innerHTML='<div class="empty">עדיין אין מספיק אירועים עם שעה. מהרגע הזה כל לחיצה חדשה תיכנס לגרף.</div>'; return; }
+    el.innerHTML=`<div class="section-note" style="margin-bottom:10px">שעת שיא: <b>${String(peak).padStart(2,'0')}:00–${String((peak+1)%24).padStart(2,'0')}:00</b></div>`+
+      buckets.map((v,h)=>`<div class="stat-row"><div class="stat-line"><span>${String(h).padStart(2,'0')}:00</span><b>${fmtNumber(v)}</b></div><div class="bar"><i style="width:${(v/max)*100}%"></i></div></div>`).join('');
+  }
+
   function renderHabitSelect(){
     const sel=$("#habitSelect"), cur=sel.value;
     sel.innerHTML='<option value="all">כל ההרגלים</option>'+state.habits.map(h=>`<option value="${h.id}">${escapeHtml(h.name)}</option>`).join("");
@@ -449,7 +497,7 @@
     list.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteHabit(b.dataset.delete));
   }
 
-  function renderAll(){ renderToday(); renderHabitSelect(); renderSettings(); renderStats(); }
+  function renderAll(){ renderToday(); renderHabitSelect(); renderSettings(); renderStats(); renderHourly(); }
   function typeLabel(t){return ({counter:"מונה",boolean:"בוצע/לא בוצע",sleep:"שינה",mood:"מצב רוח"})[t]||t}
   function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
 
@@ -494,13 +542,13 @@
   $("#addHabitBtn").onclick=()=>openHabitDialog();
   $("#prevDay").onclick=()=>{const d=dateFromKey(selectedDate);d.setDate(d.getDate()-1);selectedDate=localDateKey(d);renderToday();}
   $("#nextDay").onclick=()=>{const d=dateFromKey(selectedDate);d.setDate(d.getDate()+1);const k=localDateKey(d);if(k<=localDateKey(new Date())){selectedDate=k;renderToday();}}
-  $("#periodSelect").onchange=renderStats;
-  $("#habitSelect").onchange=renderStats;
+  $("#periodSelect").onchange=()=>{renderStats();renderHourly();};
+  $("#habitSelect").onchange=()=>{renderStats();renderHourly();};
 
   $$(".nav-btn").forEach(b=>b.onclick=()=>{
     $$(".nav-btn").forEach(x=>x.classList.toggle("active",x===b));
     $$(".page").forEach(p=>p.classList.toggle("active",p.id===b.dataset.page));
-    if(b.dataset.page==="statsPage") renderStats();
+    if(b.dataset.page==="statsPage"){ renderStats(); renderHourly(); }
   });
 
   $("#exportBtn").onclick=()=>{
@@ -512,15 +560,22 @@
     try{
       const data=JSON.parse(await e.target.files[0].text());
       if(!data.habits||!data.entries) throw new Error();
-      if(confirm("הייבוא יחליף את הנתונים הקיימים. להמשיך?")){state={habits:data.habits,entries:data.entries};saveState();renderAll();showToast("הגיבוי יובא");}
+      if(confirm("הייבוא יחליף את הנתונים הקיימים. להמשיך?")){state={habits:data.habits,entries:data.entries,events:Array.isArray(data.events)?data.events:[]};saveState();renderAll();showToast("הגיבוי יובא");}
     }catch(err){alert("קובץ הגיבוי אינו תקין");}
     e.target.value="";
   };
   $("#resetBtn").onclick=()=>{
     if(confirm("למחוק את כל הנתונים ולהחזיר את ברירת המחדל?")){
-      state={habits:structuredClone(DEFAULT_HABITS),entries:{}};saveState();renderAll();showToast("הנתונים אופסו");
+      state={habits:structuredClone(DEFAULT_HABITS),entries:{},events:[]};saveState();renderAll();showToast("הנתונים אופסו");
     }
   };
+
+  function updateClock(){
+    const now=new Date();
+    $("#liveClock").textContent=new Intl.DateTimeFormat("he-IL",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(now);
+    if(selectedDate===localDateKey(now)) $("#dateLabel").textContent=`היום · ${new Intl.DateTimeFormat("he-IL",{day:"2-digit",month:"2-digit",year:"numeric"}).format(now)}`;
+  }
+  updateClock(); setInterval(updateClock,1000);
 
   if("serviceWorker" in navigator){
     window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
